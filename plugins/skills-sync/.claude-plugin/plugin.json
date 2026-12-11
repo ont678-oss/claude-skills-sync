@@ -1,6 +1,6 @@
 {
   "name": "skills-sync",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "skills-list.json에 적힌 스킬을 두 PC에 똑같이 설치하고, 새 스킬을 목록에 추가합니다.",
   "license": "MIT"
 }

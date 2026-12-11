@@ -243,7 +243,9 @@ def hook():
     st = load_json(STATUS, {})
     msg = report(st)
     if msg:
-        print(msg)
+        # Claude Code는 훅 출력을 UTF-8로 읽는다. 한글 윈도우 기본값(cp949)으로 쓰면 글자가 깨진다
+        sys.stdout.buffer.write((msg + "\n").encode("utf-8"))
+        sys.stdout.flush()
         st["shown"] = True
         save_json(STATUS, st)
     if time.time() - float((st or {}).get("ts") or 0) < MIN_INTERVAL:
