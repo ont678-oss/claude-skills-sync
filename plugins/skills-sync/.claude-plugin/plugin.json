@@ -1,6 +1,6 @@
 {
   "name": "skills-sync",
-  "version": "1.1.0",
-  "description": "skills-list.json에 적힌 스킬을 두 PC에 똑같이 설치하고, 한쪽 PC에 새로 생긴 플러그인과 직접 만든 스킬을 다른 PC로 자동으로 보냅니다.",
+  "version": "1.2.0",
+  "description": "skills-list.json의 스킬을 두 PC에 똑같이 설치하고, 직접 만든 스킬을 양방향으로 맞추며, 스킬 패키지 자동 설치·공통 규칙·이식성 점검으로 두 PC에서 같은 품질로 동작하게 합니다.",
   "license": "MIT"
 }

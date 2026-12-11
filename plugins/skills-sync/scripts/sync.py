@@ -8,6 +8,11 @@
 
 목록은 GitHub의 skills-list.json을 먼저 읽고, 실패하면 이 플러그인과 함께 받은 사본을 쓴다.
 
+1.2.0부터는 두 PC에서 스킬이 똑같이 동작하도록 맞춘다.
+  - 공통 규칙: ~/.claude/CLAUDE.md가 skill-portability 스킬의 RULES.md를 불러오게 한다(다른 내용은 건드리지 않음).
+  - 패키지: 직접 만든 스킬의 requirements.txt가 바뀌면 이 PC의 파이썬에 설치한다.
+  - 점검: skill-portability 검사기로 다른 PC에서 깨질 스킬과 이 PC에 없는 준비물을 찾아 시작할 때 알린다.
+
 1.1.0부터는 이 PC에 새로 생긴 것도 거꾸로 올린다.
   - 플러그인: 이 PC에 깔렸는데 목록에 없으면 공개 목록(skills-list.json)에 추가한다.
   - 직접 만든 스킬(~/.claude/skills 안의 일반 폴더 중 목록에 없는 것): 비공개 저장소
@@ -40,6 +45,10 @@ PRIVATE_REPO = "ont678-oss/claude-private-skills"
 PUB_WORK = os.path.join(HOME, "claude-skills-sync")          # 공개 목록 작업 사본 (add-skill과 같은 위치)
 PRIV_WORK = os.path.join(STATE_DIR, "private")               # 비공개 스킬 작업 사본
 PRIV_STATE = os.path.join(STATE_DIR, "private_state.json")   # 스킬별 마지막으로 맞춘 내용 지문
+DEPS_STATE = os.path.join(STATE_DIR, "deps_state.json")      # 스킬별 마지막으로 설치한 requirements.txt 지문
+RULES_REL = os.path.join("skills", "skill-portability", "RULES.md")
+RULES_IMPORT = "@~/.claude/skills/skill-portability/RULES.md"
+CHECKER = os.path.join(SKILLS_DIR, "skill-portability", "scripts", "check.py")
 GIT_ID = ["-c", "user.name=ont678-oss", "-c", "user.email=ont678-oss@users.noreply.github.com"]
 # 한글 윈도우(cp949)에서도 명령 출력을 깨지지 않게 읽는다
 TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
@@ -304,6 +313,64 @@ def sync_private(data, status):
     save_json(PRIV_STATE, base)
 
 
+def ensure_global_rules(status):
+    """~/.claude/CLAUDE.md에 공통 규칙 불러오기 줄을 넣는다. 이미 있으면 그대로 둔다."""
+    if not os.path.isfile(os.path.join(CLAUDE_DIR, RULES_REL)):
+        return
+    path = os.path.join(CLAUDE_DIR, "CLAUDE.md")
+    text = ""
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    if RULES_IMPORT in text:
+        return
+    block = ("\n" if text and not text.endswith("\n") else "") + \
+        "\n<!-- skills-sync: 두 PC 공용 스킬 규칙 (지우면 다음 동기화 때 다시 생김) -->\n" + RULES_IMPORT + "\n"
+    with open(path, "a", encoding="utf-8", newline="\n") as f:
+        f.write(block)
+    status.setdefault("configured", []).append("CLAUDE.md 공통 규칙")
+    log("CLAUDE.md에 공통 규칙 불러오기 추가")
+
+
+def install_requirements(data, status):
+    """직접 만든 스킬의 requirements.txt가 바뀌었으면 이 PC에 설치한다."""
+    state = load_json(DEPS_STATE, {}) or {}
+    for n in sorted(own_skills(data)):
+        req = os.path.join(SKILLS_DIR, n, "requirements.txt")
+        if not os.path.isfile(req):
+            continue
+        with open(req, "rb") as f:
+            h = hashlib.sha256(f.read()).hexdigest()
+        if state.get(n) == h:
+            continue
+        try:
+            r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", req],
+                               capture_output=True, timeout=1800, **TEXT)
+            if r.returncode != 0:
+                raise RuntimeError((r.stderr or r.stdout)[-300:])
+            state[n] = h
+            status.setdefault("deps", []).append(n)
+            log("%s: requirements.txt 설치" % n)
+        except Exception as e:
+            status["failed"].append({"name": "%s 패키지" % n, "error": str(e)[:300]})
+            log("%s 패키지 설치 실패: %s" % (n, e))
+    save_json(DEPS_STATE, state)
+
+
+def portability_check(status):
+    """다른 PC에서 깨질 스킬(error)과 이 PC에 없는 준비물(local)을 찾는다."""
+    if not os.path.isfile(CHECKER):
+        return
+    try:
+        r = subprocess.run([sys.executable, CHECKER, "--json"], capture_output=True, timeout=300, **TEXT)
+        issues = json.loads(r.stdout or "[]")
+    except Exception as e:
+        log("이식성 검사 실패: %s" % e)
+        return
+    keep = [{"skill": i["skill"], "level": i["level"], "msg": i["msg"]} for i in issues if i.get("level") in ("error", "local")]
+    status["portability"] = keep
+
+
 def collect_plugins(data, have, status):
     listed = {(i.get("plugin"), i.get("marketplace")) for i in data.get("skills", []) if i.get("type") == "plugin"}
     km = load_json(os.path.join(CLAUDE_DIR, "plugins", "known_marketplaces.json"), {}) or {}
@@ -390,7 +457,10 @@ def worker():
                 log("%s 실패: %s" % (label, e))
         # 2) 이 PC에 새로 생긴 것을 올리고, 다른 PC가 만든 스킬을 받는다
         for label, fn in (("비공개 스킬 보관소", lambda: sync_private(data, status)),
-                          ("플러그인 목록 올리기", lambda: collect_plugins(data, have, status))):
+                          ("플러그인 목록 올리기", lambda: collect_plugins(data, have, status)),
+                          ("공통 규칙", lambda: ensure_global_rules(status)),
+                          ("스킬 패키지 설치", lambda: install_requirements(data, status)),
+                          ("이식성 검사", lambda: portability_check(status))):
             try:
                 fn()
             except Exception as e:
@@ -423,6 +493,18 @@ def report(st, force=False):
         lines.append("[skills-sync] 다른 PC에서 고친 스킬을 받아 왔습니다: %s." % ", ".join(st["updated"]))
     if st.get("uploaded"):
         lines.append("[skills-sync] 이 PC에서 새로 생긴 것을 다른 PC용으로 올렸습니다: %s." % ", ".join(st["uploaded"]))
+    if st.get("deps"):
+        lines.append("[skills-sync] 스킬이 쓰는 파이썬 패키지를 이 PC에 설치했습니다: %s." % ", ".join(st["deps"]))
+    port = st.get("portability") or []
+    errs = [i for i in port if i["level"] == "error"]
+    locs = [i for i in port if i["level"] == "local"]
+    if errs:
+        names = sorted({i["skill"] for i in errs})
+        lines.append("[skills-sync] 다른 PC에서 똑같이 동작하지 않을 수 있는 스킬 %d개: %s. 예: %s — %s. "
+                     "skill-portability 규칙대로 고칠 것(검사: python ~/.claude/skills/skill-portability/scripts/check.py)."
+                     % (len(names), ", ".join(names), errs[0]["skill"], errs[0]["msg"][:120]))
+    if locs:
+        lines.append("[skills-sync] 이 PC에 없는 스킬 준비물: %s." % "; ".join("%s(%s)" % (i["skill"], i["msg"][:80]) for i in locs[:4]))
     if st.get("failed"):
         lines.append("[skills-sync] 설치 실패: %s. 자세한 내용은 ~/.claude/skills-sync/sync.log" % ", ".join(f["name"] for f in st["failed"]))
     return "\n".join(lines)
@@ -461,9 +543,9 @@ def main():
         if os.path.exists(LOCK):
             os.remove(LOCK)
         st = worker()
-        print(json.dumps(st, ensure_ascii=False, indent=2))
+        sys.stdout.buffer.write((json.dumps(st, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     elif mode == "status":
-        print(json.dumps(load_json(STATUS, {}), ensure_ascii=False, indent=2))
+        sys.stdout.buffer.write((json.dumps(load_json(STATUS, {}), ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
