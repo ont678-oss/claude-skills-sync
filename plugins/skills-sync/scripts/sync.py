@@ -29,6 +29,8 @@ SKILLS_DIR = os.path.join(CLAUDE_DIR, "skills")
 OWN_MARKETPLACE = "claude-skills-sync"
 MIN_INTERVAL = 20 * 60  # 20분 안에는 다시 돌지 않는다
 DEFAULT_REPO = "ont678-oss/claude-skills-sync"
+# 한글 윈도우(cp949)에서도 명령 출력을 깨지지 않게 읽는다
+TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
 
 def log(msg):
@@ -90,7 +92,7 @@ def claude(*args, timeout=600):
     exe = shutil.which("claude") or shutil.which("claude.cmd") or shutil.which("claude.exe")
     if not exe:
         raise RuntimeError("claude 명령을 찾지 못함")
-    p = subprocess.run([exe] + list(args), capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run([exe] + list(args), capture_output=True, timeout=timeout, **TEXT)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
@@ -137,7 +139,7 @@ def install_skill_dir(item):
         if item.get("ref"):
             cmd += ["--branch", item["ref"]]
         cmd += ["https://github.com/%s.git" % item["repo"], os.path.join(tmp, "src")]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        p = subprocess.run(cmd, capture_output=True, timeout=600, **TEXT)
         if p.returncode != 0:
             raise RuntimeError("clone 실패: " + p.stderr[-300:])
         src = os.path.normpath(os.path.join(tmp, "src", item.get("path") or "."))
@@ -156,7 +158,7 @@ def install_npx(item):
     exe = shutil.which(item["command"][0]) or shutil.which(item["command"][0] + ".cmd")
     if not exe:
         raise RuntimeError("%s 명령이 없음 (Node.js 필요)" % item["command"][0])
-    p = subprocess.run([exe] + item["command"][1:], capture_output=True, text=True, timeout=900)
+    p = subprocess.run([exe] + item["command"][1:], capture_output=True, timeout=900, **TEXT)
     if p.returncode != 0 or not os.path.exists(expand(item["check"])):
         raise RuntimeError("실패: " + ((p.stdout or "") + (p.stderr or ""))[-300:])
     return "설치"
