@@ -7,7 +7,14 @@
   sync.py status  지난 결과만 출력한다.
 
 목록은 GitHub의 skills-list.json을 먼저 읽고, 실패하면 이 플러그인과 함께 받은 사본을 쓴다.
+
+1.1.0부터는 이 PC에 새로 생긴 것도 거꾸로 올린다.
+  - 플러그인: 이 PC에 깔렸는데 목록에 없으면 공개 목록(skills-list.json)에 추가한다.
+  - 직접 만든 스킬(~/.claude/skills 안의 일반 폴더 중 목록에 없는 것): 비공개 저장소
+    (claude-private-skills)의 skills/<이름>에 올리고, 다른 PC가 올린 것은 내려받는다.
+    바로가기(npx 설치분)는 건드리지 않고, 지운 것은 다른 PC에서 지우지 않는다.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -29,6 +36,11 @@ SKILLS_DIR = os.path.join(CLAUDE_DIR, "skills")
 OWN_MARKETPLACE = "claude-skills-sync"
 MIN_INTERVAL = 20 * 60  # 20분 안에는 다시 돌지 않는다
 DEFAULT_REPO = "ont678-oss/claude-skills-sync"
+PRIVATE_REPO = "ont678-oss/claude-private-skills"
+PUB_WORK = os.path.join(HOME, "claude-skills-sync")          # 공개 목록 작업 사본 (add-skill과 같은 위치)
+PRIV_WORK = os.path.join(STATE_DIR, "private")               # 비공개 스킬 작업 사본
+PRIV_STATE = os.path.join(STATE_DIR, "private_state.json")   # 스킬별 마지막으로 맞춘 내용 지문
+GIT_ID = ["-c", "user.name=ont678-oss", "-c", "user.email=ont678-oss@users.noreply.github.com"]
 # 한글 윈도우(cp949)에서도 명령 출력을 깨지지 않게 읽는다
 TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
@@ -164,6 +176,170 @@ def install_npx(item):
     return "설치"
 
 
+# ---------- 거꾸로 올리기 (1.1.0) ----------
+
+def git(*args, cwd=None, timeout=300):
+    exe = shutil.which("git")
+    if not exe:
+        raise RuntimeError("git이 없음")
+    # 뒤에서 도는 작업이라 로그인 창을 띄우지 않는다. 로그인이 없으면 실패로 남긴다
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+    p = subprocess.run([exe, "-c", "core.autocrlf=false"] + list(args), cwd=cwd, capture_output=True,
+                       timeout=timeout, env=env, **TEXT)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def ensure_clone(repo, path):
+    if os.path.isdir(os.path.join(path, ".git")):
+        code, out = git("pull", "-q", "--ff-only", cwd=path)
+        if code != 0:
+            git("fetch", "-q", "origin", cwd=path)
+            code, out = git("reset", "-q", "--hard", "origin/HEAD", cwd=path)
+            if code != 0:
+                raise RuntimeError("최신으로 맞추기 실패: " + out[-200:])
+        return
+    code, out = git("clone", "-q", "https://github.com/%s.git" % repo, path, timeout=600)
+    if code != 0:
+        raise RuntimeError("저장소를 받지 못함(깃허브 로그인 또는 저장소 확인): " + out[-200:])
+
+
+def commit_push(path, msg):
+    git("add", "-A", cwd=path)
+    code, _ = git("diff", "--cached", "--quiet", cwd=path)
+    if code == 0:
+        return False
+    code, out = git(*(GIT_ID + ["commit", "-q", "-m", msg]), cwd=path)
+    if code != 0:
+        raise RuntimeError("commit 실패: " + out[-200:])
+    code, out = git("push", "-q", cwd=path)
+    if code != 0:
+        git(*(GIT_ID + ["pull", "-q", "--rebase"]), cwd=path)
+        code, out = git("push", "-q", cwd=path)
+        if code != 0:
+            raise RuntimeError("push 실패(깃허브 로그인 확인): " + out[-200:])
+    return True
+
+
+def dir_hash(path):
+    h = hashlib.sha256()
+    for root, dirs, files in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if d not in (".git", "__pycache__"))
+        for f in sorted(files):
+            fp = os.path.join(root, f)
+            h.update(os.path.relpath(fp, path).replace("\\", "/").encode("utf-8") + b"\0")
+            with open(fp, "rb") as fh:
+                h.update(fh.read())
+    return h.hexdigest()
+
+
+def replace_dir(src, dest):
+    if os.path.lexists(dest):
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+
+
+def covered_names(data):
+    # 공개 목록이 이미 맡고 있는 스킬 폴더 이름
+    names = set()
+    for item in data.get("skills", []):
+        if item.get("type") == "skill-dir" and item.get("name"):
+            names.add(item["name"])
+        elif item.get("type") == "npx" and item.get("check"):
+            names.add(os.path.basename(expand(item["check"])))
+    return names
+
+
+def is_linked(p):
+    # npx 등이 만든 바로가기(심볼릭 링크·정션)는 다른 설치 도구 몫이라 건드리지 않는다
+    if os.path.islink(p) or getattr(os.path, "isjunction", lambda x: False)(p):
+        return True
+    return os.path.normcase(os.path.realpath(p)) != os.path.normcase(os.path.abspath(p))
+
+
+def own_skills(data):
+    if not os.path.isdir(SKILLS_DIR):
+        return set()
+    skip = covered_names(data)
+    out = set()
+    for n in os.listdir(SKILLS_DIR):
+        p = os.path.join(SKILLS_DIR, n)
+        if n.startswith(".") or n in skip or is_linked(p) or not os.path.isdir(p):
+            continue
+        if os.path.isfile(os.path.join(p, "SKILL.md")):
+            out.add(n)
+    return out
+
+
+def sync_private(data, status):
+    ensure_clone(PRIVATE_REPO, PRIV_WORK)
+    repo_dir = os.path.join(PRIV_WORK, "skills")
+    os.makedirs(repo_dir, exist_ok=True)
+    base = load_json(PRIV_STATE, {}) or {}
+    remote = {n for n in os.listdir(repo_dir) if os.path.isfile(os.path.join(repo_dir, n, "SKILL.md"))}
+    local = own_skills(data)
+    up = []
+    for n in sorted(local | remote):
+        lp, rp = os.path.join(SKILLS_DIR, n), os.path.join(repo_dir, n)
+        lh = dir_hash(lp) if n in local else None
+        rh = dir_hash(rp) if n in remote else None
+        if lh == rh:
+            base[n] = lh
+            continue
+        if n in local and (n not in remote or lh != base.get(n)):
+            # 이 PC에서 새로 만들었거나 고쳤다 -> 올린다 (양쪽이 다 고쳤으면 이 PC 쪽이 이긴다)
+            replace_dir(lp, rp)
+            up.append(n)
+            base[n] = lh
+        elif n in remote and not os.path.lexists(lp):
+            replace_dir(rp, lp)
+            status["installed"].append(n)
+            base[n] = rh
+        elif n in remote and n in local:
+            # 이 PC는 그대로인데 다른 PC가 고쳤다 -> 내려받는다
+            replace_dir(rp, lp)
+            status.setdefault("updated", []).append(n)
+            base[n] = rh
+    if up and commit_push(PRIV_WORK, "스킬 올림: " + ", ".join(up)):
+        status.setdefault("uploaded", []).extend(up)
+    save_json(PRIV_STATE, base)
+
+
+def collect_plugins(data, have, status):
+    listed = {(i.get("plugin"), i.get("marketplace")) for i in data.get("skills", []) if i.get("type") == "plugin"}
+    km = load_json(os.path.join(CLAUDE_DIR, "plugins", "known_marketplaces.json"), {}) or {}
+    new = []
+    for pid in sorted(have):
+        if "@" not in pid:
+            continue
+        name, mk = pid.split("@", 1)
+        if mk == OWN_MARKETPLACE or (name, mk) in listed:
+            continue
+        src = (km.get(mk) or {}).get("source") or {}
+        if src.get("source") != "github" or not src.get("repo"):
+            log("%s: 깃허브 마켓플레이스가 아니라 목록에 올리지 않음" % pid)
+            continue
+        new.append({"type": "plugin", "plugin": name, "marketplace": mk, "repo": src["repo"], "note": "자동 추가"})
+    if not new:
+        return
+    ensure_clone(DEFAULT_REPO, PUB_WORK)
+    path = os.path.join(PUB_WORK, "skills-list.json")
+    lst = load_json(path, {}) or {}
+    have_ids = {(i.get("plugin"), i.get("marketplace")) for i in lst.get("skills", [])}
+    added = [x for x in new if (x["plugin"], x["marketplace"]) not in have_ids]
+    if not added:
+        return
+    lst.setdefault("skills", []).extend(added)
+    # 사람이 고치기 쉽게 항목 하나를 한 줄로 쓴다(기존 모양 유지)
+    head = {k: v for k, v in lst.items() if k != "skills"}
+    lines = ["{"] + ['  %s: %s,' % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in head.items()]
+    items = [json.dumps(x, ensure_ascii=False) for x in lst["skills"]]
+    lines += ['  "skills": ['] + ["    " + x + ("," if i < len(items) - 1 else "") for i, x in enumerate(items)] + ["  ]", "}"]
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    if commit_push(PUB_WORK, "플러그인 자동 추가: " + ", ".join(x["plugin"] for x in added)):
+        status.setdefault("uploaded", []).extend(x["plugin"] for x in added)
+
+
 def worker():
     os.makedirs(STATE_DIR, exist_ok=True)
     if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 1800:
@@ -212,7 +388,16 @@ def worker():
             except Exception as e:
                 status["failed"].append({"name": label, "error": str(e)[:300]})
                 log("%s 실패: %s" % (label, e))
-        log("완료: 설치 %s, 실패 %d" % (status["installed"], len(status["failed"])))
+        # 2) 이 PC에 새로 생긴 것을 올리고, 다른 PC가 만든 스킬을 받는다
+        for label, fn in (("비공개 스킬 보관소", lambda: sync_private(data, status)),
+                          ("플러그인 목록 올리기", lambda: collect_plugins(data, have, status))):
+            try:
+                fn()
+            except Exception as e:
+                status["failed"].append({"name": label, "error": str(e)[:300]})
+                log("%s 실패: %s" % (label, e))
+        log("완료: 설치 %s, 갱신 %s, 올림 %s, 실패 %d" % (status["installed"], status.get("updated", []),
+                                                    status.get("uploaded", []), len(status["failed"])))
         return status
     finally:
         prev = load_json(STATUS, {}) or {}
@@ -234,6 +419,10 @@ def report(st, force=False):
     lines = []
     if st.get("installed"):
         lines.append("[skills-sync] 다른 PC 목록에 맞춰 새로 설치한 스킬: %s. Claude Code를 다시 시작하면 쓸 수 있습니다." % ", ".join(st["installed"]))
+    if st.get("updated"):
+        lines.append("[skills-sync] 다른 PC에서 고친 스킬을 받아 왔습니다: %s." % ", ".join(st["updated"]))
+    if st.get("uploaded"):
+        lines.append("[skills-sync] 이 PC에서 새로 생긴 것을 다른 PC용으로 올렸습니다: %s." % ", ".join(st["uploaded"]))
     if st.get("failed"):
         lines.append("[skills-sync] 설치 실패: %s. 자세한 내용은 ~/.claude/skills-sync/sync.log" % ", ".join(f["name"] for f in st["failed"]))
     return "\n".join(lines)

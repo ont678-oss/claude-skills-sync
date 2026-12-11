@@ -7,6 +7,13 @@ description: 사용자가 새 스킬이나 플러그인을 "설치해줘", "추�
 
 사용자는 회사 PC와 집 PC 두 곳에서 Claude Code를 쓴다. 스킬은 **반드시 공용 목록**(`skills-list.json`, 깃허브 `claude-skills-sync` 저장소)에 올린다. `/plugin install`만 하면 이 PC에만 깔리고 다른 PC에는 생기지 않는다.
 
+## 0. 자동으로 되는 것 (1.1.0부터)
+Claude Code를 켤 때마다(20분 간격) 아래는 저절로 처리된다. 이 경우 이 스킬로 따로 할 일이 없다.
+- `/plugin install`로 깐 플러그인: 깃허브 마켓플레이스 것이면 공개 목록에 자동 추가.
+- 직접 만든 스킬(`~/.claude/skills/<이름>/SKILL.md`, 목록에 없는 일반 폴더): 비공개 저장소 `ont678-oss/claude-private-skills`에 자동 업로드, 다른 PC는 자동 설치. 고친 내용도 따라간다.
+- 바로 보내고 싶으면 `sync.py run`을 실행한다(5번 참고).
+깃허브에서 남이 만든 스킬을 새로 추가할 때만 아래 1~6을 따른다.
+
 ## 1. 저장소 준비
 - 로컬 사본 위치: `~/claude-skills-sync`. 없으면 `git clone https://github.com/<repo>.git ~/claude-skills-sync` (`<repo>`는 `skills-list.json`의 `repo` 값, 기본 `ont678-oss/claude-skills-sync`).
 - 있으면 먼저 `git -C ~/claude-skills-sync pull --ff-only`.
