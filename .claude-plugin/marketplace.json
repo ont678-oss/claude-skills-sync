@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "claude-skills-sync",
+  "description": "회사 PC와 집 PC의 Claude Code 스킬을 같은 목록으로 맞추는 개인 마켓플레이스",
+  "owner": { "name": "ont678-oss" },
+  "plugins": [
+    {
+      "name": "skills-sync",
+      "description": "skills-list.json에 적힌 스킬을 Claude Code를 켤 때마다 확인해서 빠진 것을 설치합니다.",
+      "source": "./plugins/skills-sync",
+      "category": "productivity"
+    }
+  ]
+}

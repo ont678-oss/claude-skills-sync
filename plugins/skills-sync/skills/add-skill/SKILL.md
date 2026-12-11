@@ -1,0 +1,38 @@
+---
+name: add-skill
+description: 사용자가 새 스킬이나 플러그인을 "설치해줘", "추가해줘", "깔아줘"라고 하거나 깃허브 스킬 링크를 주면 쓴다. 이 PC에만 설치하지 않고 회사 PC·집 PC가 함께 쓰는 skills-list.json에 올려서 두 PC 모두에 설치되게 한다. 목록에서 빼달라는 요청에도 쓴다.
+---
+
+# add-skill: 두 PC 공용 스킬 목록에 추가하기
+
+사용자는 회사 PC와 집 PC 두 곳에서 Claude Code를 쓴다. 스킬은 **반드시 공용 목록**(`skills-list.json`, 깃허브 `claude-skills-sync` 저장소)에 올린다. `/plugin install`만 하면 이 PC에만 깔리고 다른 PC에는 생기지 않는다.
+
+## 1. 저장소 준비
+- 로컬 사본 위치: `~/claude-skills-sync`. 없으면 `git clone https://github.com/<repo>.git ~/claude-skills-sync` (`<repo>`는 `skills-list.json`의 `repo` 값, 기본 `ont678-oss/claude-skills-sync`).
+- 있으면 먼저 `git -C ~/claude-skills-sync pull --ff-only`.
+
+## 2. 스킬 종류 판단 (설치 전에 저장소를 직접 확인)
+`git clone --depth 1`로 임시 폴더에 받아서 본다. 설명만 보고 판단하지 않는다.
+- 저장소에 `.claude-plugin/marketplace.json`이 있으면 → `type: "plugin"`. `plugin`은 그 안의 플러그인 이름, `marketplace`는 marketplace.json의 `name`, `repo`는 `owner/name`.
+- `SKILL.md`가 들어 있는 폴더뿐이면 → `type: "skill-dir"`. `name`은 설치될 폴더 이름(기존 `~/.claude/skills`와 겹치지 않게), `path`는 저장소 안 SKILL.md 폴더 경로.
+- 설치 방법이 `npx ...`뿐이면 → `type: "npx"`, `command`는 배열, `check`는 설치 후 생기는 경로.
+- 모두 `note`에 한국어로 한 줄 용도를 적는다.
+
+## 3. 추가 전에 사용자에게 알릴 것
+- 라이선스, 스타 수, 들어 있는 스크립트(.py/.sh)가 하는 일을 한두 줄로 요약한다.
+- 스타가 적거나 라이선스가 없거나 스크립트가 외부로 데이터를 보내면 분명히 말하고, 그래도 추가할지 묻는다.
+- 회사 PC에도 설치된다는 점을 알린다.
+
+## 4. 목록에 쓰고 올리기
+1. `~/claude-skills-sync/skills-list.json`의 `skills` 배열에 항목을 추가한다(이미 있으면 추가하지 않는다). 빼달라는 요청이면 항목을 지우지 말고 `"disabled": true`를 붙인다.
+2. `git -C ~/claude-skills-sync add skills-list.json && git -C ~/claude-skills-sync commit -m "스킬 추가: <이름>" && git -C ~/claude-skills-sync push`
+3. push가 로그인 문제로 실패하면 `gh auth login` 또는 깃허브 로그인 방법을 안내한다. 올라가지 않으면 다른 PC에는 생기지 않는다고 분명히 말한다.
+
+## 5. 이 PC에 바로 설치
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sync.py" run` (Windows에서 python3가 없으면 `python`). 결과의 `installed`/`failed`를 사용자에게 전한다.
+
+## 6. 마무리 안내
+- 이 PC: Claude Code를 다시 시작하면 새 스킬이 켜진다.
+- 다른 PC: 다음에 Claude Code를 켜면 뒤에서 설치되고, 그다음 실행부터 쓸 수 있다.
+- 스킬이 ffmpeg, yt-dlp, Node 같은 프로그램을 요구하면 두 PC 모두에 따로 설치해야 한다고 알린다.
+- 목록에서 뺀(`disabled`) 스킬은 이미 설치된 PC에서 자동으로 지워지지 않는다. 지우려면 각 PC에서 `/plugin uninstall <이름>` 또는 `~/.claude/skills/<이름>` 폴더 삭제.

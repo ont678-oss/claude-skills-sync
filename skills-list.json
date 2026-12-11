@@ -1,0 +1,23 @@
+{
+  "repo": "ont678-oss/claude-skills-sync",
+  "branch": "main",
+  "skills": [
+    {"type": "plugin", "plugin": "youtube-agent", "marketplace": "youtube-agent-skill", "repo": "Jakeschincariol/youtube-agent-skill", "note": "유튜브 대본·제목·컷·쇼츠·챕터·시청지속"},
+    {"type": "plugin", "plugin": "watch", "marketplace": "claude-video", "repo": "bradautomates/claude-video", "note": "영상 프레임 보기 + 대사 (Gemini 키 있으면 소리 포함)"},
+    {"type": "plugin", "plugin": "example-skills", "marketplace": "anthropic-agent-skills", "repo": "anthropics/skills", "note": "Anthropic 공식: frontend-design, canvas-design, skill-creator 등"},
+    {"type": "npx", "name": "remotion-official", "command": ["npx", "-y", "skills", "add", "remotion-dev/skills", "-g", "-y"], "check": "~/.claude/skills/remotion-best-practices", "note": "Remotion 공식 스킬 (Node 필요)"},
+    {"type": "plugin", "plugin": "founder-skill", "marketplace": "founder-skill", "repo": "Jakeschincariol/founder-skill", "note": "부업 검증"},
+    {"type": "plugin", "plugin": "monetize", "marketplace": "claude-code-skills", "repo": "alirezarezvani/claude-skills", "note": "경력 → 부업 설계"},
+    {"type": "plugin", "plugin": "roast", "marketplace": "claude-code-skills", "repo": "alirezarezvani/claude-skills", "note": "아이디어 GO/RESHAPE/KILL"},
+    {"type": "plugin", "plugin": "book-to-skill", "marketplace": "claude-code-skills", "repo": "alirezarezvani/claude-skills", "note": "강의·책 PDF → 스킬"},
+    {"type": "plugin", "plugin": "capture-skill", "marketplace": "claude-code-skills", "repo": "alirezarezvani/claude-skills", "note": "아이디어 덤프 정리"},
+    {"type": "plugin", "plugin": "cinematic-shot-prompting", "marketplace": "claude-code-skills", "repo": "alirezarezvani/claude-skills", "note": "AI 영상 카메라 프롬프트"},
+    {"type": "plugin", "plugin": "instagram-agent", "marketplace": "instagram-agent-skill", "repo": "Jakeschincariol/instagram-agent-skill", "note": "릴스·캐러셀·DM"},
+    {"type": "plugin", "plugin": "korean-claude-skills", "marketplace": "korean-claude-skills", "repo": "ptliv/korean-claude-skills", "note": "한국어 쇼츠·카드뉴스·블로그·랜딩 (검증 부족)"},
+    {"type": "skill-dir", "name": "prompt-master", "repo": "nidhinjs/prompt-master", "path": ".", "note": "AI 도구별 프롬프트"},
+    {"type": "skill-dir", "name": "remotion-motion-graphics", "repo": "haidrrrry/claude-remotion-skill", "path": "remotion-motion-graphics", "note": "모션그래픽"},
+    {"type": "skill-dir", "name": "watch-video", "repo": "jdjf39/video-creator-skills", "path": "skills/watch-video", "note": "장면 스틸 컨택트 시트 + 컷 리듬"},
+    {"type": "skill-dir", "name": "reel-editor", "repo": "jdjf39/video-creator-skills", "path": "skills/reel-editor", "note": "원본 → 9:16 쇼츠 자동 편집"},
+    {"type": "skill-dir", "name": "audio-listening", "repo": "wolframs/claude-audio-listening-skill", "path": ".", "note": "음악 스펙트로그램·음량 (라이선스 표기 없음, 검증 부족)"}
+  ]
+}
