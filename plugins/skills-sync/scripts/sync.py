@@ -8,6 +8,10 @@
 
 목록은 GitHub의 skills-list.json을 먼저 읽고, 실패하면 이 플러그인과 함께 받은 사본을 쓴다.
 
+1.3.0부터는 PC별로 뺄 스킬을 정할 수 있다.
+  - ~/.claude/skills-sync/exclude.json 의 {"skills": ["이름"]}에 적은 직접 만든 스킬은 이 PC에서 받지도 올리지도 않는다.
+  - 이 파일은 각 PC에만 있고 어느 저장소에도 올라가지 않는다. 다른 PC와 비공개 저장소의 사본은 그대로 둔다.
+
 1.2.0부터는 두 PC에서 스킬이 똑같이 동작하도록 맞춘다.
   - 공통 규칙: ~/.claude/CLAUDE.md가 skill-portability 스킬의 RULES.md를 불러오게 한다(다른 내용은 건드리지 않음).
   - 패키지: 직접 만든 스킬의 requirements.txt가 바뀌면 이 PC의 파이썬에 설치한다.
@@ -46,6 +50,7 @@ PUB_WORK = os.path.join(HOME, "claude-skills-sync")          # 공개 목록 작
 PRIV_WORK = os.path.join(STATE_DIR, "private")               # 비공개 스킬 작업 사본
 PRIV_STATE = os.path.join(STATE_DIR, "private_state.json")   # 스킬별 마지막으로 맞춘 내용 지문
 DEPS_STATE = os.path.join(STATE_DIR, "deps_state.json")      # 스킬별 마지막으로 설치한 requirements.txt 지문
+EXCLUDE = os.path.join(STATE_DIR, "exclude.json")            # 이 PC에서만 뺄 스킬 (저장소에 올리지 않음)
 RULES_REL = os.path.join("skills", "skill-portability", "RULES.md")
 RULES_IMPORT = "@~/.claude/skills/skill-portability/RULES.md"
 CHECKER = os.path.join(SKILLS_DIR, "skill-portability", "scripts", "check.py")
@@ -265,10 +270,21 @@ def is_linked(p):
     return os.path.normcase(os.path.realpath(p)) != os.path.normcase(os.path.abspath(p))
 
 
+def excluded_skills():
+    """이 PC에서만 뺄 스킬 이름. 파일이 없으면 빈 집합."""
+    if not os.path.isfile(EXCLUDE):
+        return set()
+    data = load_json(EXCLUDE)
+    names = data.get("skills") if isinstance(data, dict) else None
+    if not isinstance(names, list):
+        raise RuntimeError("exclude.json을 읽을 수 없음")
+    return {n for n in names if isinstance(n, str)}
+
+
 def own_skills(data):
     if not os.path.isdir(SKILLS_DIR):
         return set()
-    skip = covered_names(data)
+    skip = covered_names(data) | excluded_skills()
     out = set()
     for n in os.listdir(SKILLS_DIR):
         p = os.path.join(SKILLS_DIR, n)
@@ -284,7 +300,8 @@ def sync_private(data, status):
     repo_dir = os.path.join(PRIV_WORK, "skills")
     os.makedirs(repo_dir, exist_ok=True)
     base = load_json(PRIV_STATE, {}) or {}
-    remote = {n for n in os.listdir(repo_dir) if os.path.isfile(os.path.join(repo_dir, n, "SKILL.md"))}
+    # 이 PC에서 뺀 스킬은 받지도 올리지도 않는다. 저장소의 사본은 건드리지 않는다
+    remote = {n for n in os.listdir(repo_dir) if os.path.isfile(os.path.join(repo_dir, n, "SKILL.md"))} - excluded_skills()
     local = own_skills(data)
     up = []
     for n in sorted(local | remote):
@@ -367,7 +384,9 @@ def portability_check(status):
     except Exception as e:
         log("이식성 검사 실패: %s" % e)
         return
-    keep = [{"skill": i["skill"], "level": i["level"], "msg": i["msg"]} for i in issues if i.get("level") in ("error", "local")]
+    skip = excluded_skills()
+    keep = [{"skill": i["skill"], "level": i["level"], "msg": i["msg"]} for i in issues
+            if i.get("level") in ("error", "local") and i["skill"] not in skip]
     status["portability"] = keep
 
 
