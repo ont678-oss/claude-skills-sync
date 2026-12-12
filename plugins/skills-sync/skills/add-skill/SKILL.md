@@ -1,6 +1,6 @@
 ---
 name: add-skill
-description: 사용자가 새 스킬이나 플러그인을 "설치해줘", "추가해줘", "깔아줘"라고 하거나 깃허브 스킬 링크를 주면 쓴다. 이 PC에만 설치하지 않고 회사 PC·집 PC가 함께 쓰는 skills-list.json에 올려서 두 PC 모두에 설치되게 한다. 목록에서 빼달라는 요청에도 쓴다.
+description: 사용자가 새 스킬이나 플러그인, 클로드와 함께 쓸 프로그램(앱·CLI)을 "설치해줘", "추가해줘", "깔아줘"라고 하거나 깃허브 스킬 링크를 주면 쓴다. 이 PC에만 설치하지 않고 회사 PC·집 PC가 함께 쓰는 skills-list.json에 올려서 두 PC 모두에 설치되게 한다. 목록에서 빼달라는 요청에도 쓴다.
 ---
 
 # add-skill: 두 PC 공용 스킬 목록에 추가하기
@@ -8,7 +8,7 @@ description: 사용자가 새 스킬이나 플러그인을 "설치해줘", "추�
 사용자는 회사 PC와 집 PC 두 곳에서 Claude Code를 쓴다. 스킬은 **반드시 공용 목록**(`skills-list.json`, 깃허브 `claude-skills-sync` 저장소)에 올린다. `/plugin install`만 하면 이 PC에만 깔리고 다른 PC에는 생기지 않는다.
 
 ## 0. 자동으로 되는 것 (1.1.0부터)
-Claude Code를 켤 때마다(20분 간격) 아래는 저절로 처리된다. 이 경우 이 스킬로 따로 할 일이 없다.
+Claude Code를 켤 때마다, 그리고 1.4.0부터는 직접 만든 스킬이 바뀐 답변이 끝날 때마다 아래는 저절로 처리된다(플러그인은 20분 간격). 이 경우 이 스킬로 따로 할 일이 없다.
 - `/plugin install`로 깐 플러그인: 깃허브 마켓플레이스 것이면 공개 목록에 자동 추가.
 - 직접 만든 스킬(`~/.claude/skills/<이름>/SKILL.md`, 목록에 없는 일반 폴더): 비공개 저장소 `ont678-oss/claude-private-skills`에 자동 업로드, 다른 PC는 자동 설치. 고친 내용도 따라간다.
 - 바로 보내고 싶으면 `sync.py run`을 실행한다(5번 참고).
@@ -43,3 +43,10 @@ Claude Code를 켤 때마다(20분 간격) 아래는 저절로 처리된다. 이
 - 다른 PC: 다음에 Claude Code를 켜면 뒤에서 설치되고, 그다음 실행부터 쓸 수 있다.
 - 스킬이 ffmpeg, yt-dlp, Node 같은 프로그램을 요구하면 두 PC 모두에 따로 설치해야 한다고 알린다.
 - 목록에서 뺀(`disabled`) 스킬은 이미 설치된 PC에서 자동으로 지워지지 않는다. 지우려면 각 PC에서 `/plugin uninstall <이름>` 또는 `~/.claude/skills/<이름>` 폴더 삭제.
+
+## 프로그램(앱, CLI)을 설치했을 때
+클로드와 함께 쓰려고 프로그램을 설치했으면 두 PC 공용 목록에 남긴다. winget 명령 도구와 npm 전역 도구는 자동으로 적힌다. 그 밖의 앱은 직접 적는다.
+`python "${CLAUDE_PLUGIN_ROOT}/scripts/sync.py" programs add <이름> <winget:ID | npm:이름 | manual> <확인할 명령 또는 실행 파일 경로> "<설명>"`
+- 실행 파일 경로는 `%LOCALAPPDATA%`처럼 PC마다 통하는 표기로 쓴다. 키나 비밀번호는 적지 않는다.
+- 이 PC에 없는 것 보기: `programs list`, 설치(사용자 허락 뒤): `programs install [이름]`, 이 PC에서는 빼기: `programs skip <이름>`.
+- 메신저, 게임처럼 클로드와 상관없는 앱은 적지 않는다.

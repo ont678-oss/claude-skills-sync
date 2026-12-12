@@ -1,6 +1,6 @@
 {
   "name": "skills-sync",
-  "version": "1.3.0",
-  "description": "skills-list.json의 스킬을 두 PC에 똑같이 설치하고, 직접 만든 스킬을 양방향으로 맞추며, 스킬 패키지 자동 설치·공통 규칙·이식성 점검으로 두 PC에서 같은 품질로 동작하게 합니다.",
+  "version": "1.4.0",
+  "description": "skills-list.json의 스킬을 두 PC에 똑같이 설치하고, 직접 만든 스킬을 양방향으로 바로 맞추며, 지식 위키도 함께 맞추고, 스킬 패키지 자동 설치·공통 규칙·이식성 점검으로 두 PC에서 같은 품질로 동작하게 합니다.",
   "license": "MIT"
 }
