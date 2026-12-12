@@ -18,6 +18,7 @@
     {"type": "skill-dir", "name": "remotion-motion-graphics", "repo": "haidrrrry/claude-remotion-skill", "path": "remotion-motion-graphics", "note": "모션그래픽"},
     {"type": "skill-dir", "name": "watch-video", "repo": "jdjf39/video-creator-skills", "path": "skills/watch-video", "note": "장면 스틸 컨택트 시트 + 컷 리듬"},
     {"type": "skill-dir", "name": "reel-editor", "repo": "jdjf39/video-creator-skills", "path": "skills/reel-editor", "note": "원본 → 9:16 쇼츠 자동 편집"},
-    {"type": "skill-dir", "name": "audio-listening", "repo": "wolframs/claude-audio-listening-skill", "path": ".", "note": "음악 스펙트로그램·음량 (라이선스 표기 없음, 검증 부족)"}
+    {"type": "skill-dir", "name": "audio-listening", "repo": "wolframs/claude-audio-listening-skill", "path": ".", "note": "음악 스펙트로그램·음량 (라이선스 표기 없음, 검증 부족)"},
+    {"type": "plugin", "plugin": "marketing-skills", "marketplace": "marketingskills", "repo": "coreyhaines31/marketingskills", "note": "자동 추가"}
   ]
 }
