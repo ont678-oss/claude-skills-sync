@@ -36,6 +36,7 @@
     {"type": "plugin", "plugin": "superpowers", "marketplace": "superpowers-dev", "repo": "obra/superpowers", "note": "자동 추가"},
     {"type": "plugin", "plugin": "taste-skill", "marketplace": "taste-skill", "repo": "Leonxlnx/taste-skill", "note": "자동 추가"},
     {"type": "plugin", "plugin": "ui-ux-pro-max", "marketplace": "ui-ux-pro-max-skill", "repo": "nextlevelbuilder/ui-ux-pro-max-skill", "note": "자동 추가"},
-    {"type": "plugin", "plugin": "understand-anything", "marketplace": "understand-anything", "repo": "Egonex-AI/Understand-Anything", "note": "자동 추가"}
+    {"type": "plugin", "plugin": "understand-anything", "marketplace": "understand-anything", "repo": "Egonex-AI/Understand-Anything", "note": "자동 추가"},
+    {"type": "plugin", "plugin": "i-have-adhd", "marketplace": "i-have-adhd", "repo": "ayghri/i-have-adhd", "note": "자동 추가"}
   ]
 }
