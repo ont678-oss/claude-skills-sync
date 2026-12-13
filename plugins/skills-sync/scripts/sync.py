@@ -8,6 +8,10 @@
 
 목록은 GitHub의 skills-list.json을 먼저 읽고, 실패하면 이 플러그인과 함께 받은 사본을 쓴다.
 
+1.5.0부터는 플러그인이 쓰는 프로그램도 pc-setup 스킬이 정한 것에 한해 자동으로 설치한다.
+  - 전체 동기화 때 ~/.claude/skills/pc-setup/scripts/setup.py 를 부른다. 이미 있는 것은 건드리지 않는다.
+  - claude-mem은 통계 전송을 먼저 끄고 깔아야 하므로 공개 목록에 올리지 않고 pc-setup에만 맡긴다.
+
 1.4.0부터는 만든 즉시 올리고, 지식 위키도 함께 맞춘다.
   sync.py turn    클로드가 답을 마칠 때 훅이 부른다. 스킬이나 위키가 바뀌었을 때만 quick을 뒤에서 돌린다.
   sync.py quick   직접 만든 스킬과 위키만 맞춘다(플러그인 설치·점검은 하지 않아 빠르다).
@@ -52,9 +56,10 @@ LOCK = os.path.join(STATE_DIR, "worker.lock")
 LOG = os.path.join(STATE_DIR, "sync.log")
 SKILLS_DIR = os.path.join(CLAUDE_DIR, "skills")
 OWN_MARKETPLACE = "claude-skills-sync"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 MIN_INTERVAL = 20 * 60  # 20분 안에는 다시 돌지 않는다
 DEFAULT_REPO = "ont678-oss/claude-skills-sync"
+SETUP_MARKETPLACES = {"thedotmack"}  # pc-setup이 까는 플러그인의 마켓플레이스
 PRIVATE_REPO = "ont678-oss/claude-private-skills"
 PUB_WORK = os.path.join(HOME, "claude-skills-sync")          # 공개 목록 작업 사본 (add-skill과 같은 위치)
 PRIV_WORK = os.path.join(STATE_DIR, "private")               # 비공개 스킬 작업 사본
@@ -65,6 +70,7 @@ RULES_REL = os.path.join("skills", "skill-portability", "RULES.md")
 RULES_IMPORT = "@~/.claude/skills/skill-portability/RULES.md"
 CHECKER = os.path.join(SKILLS_DIR, "skill-portability", "scripts", "check.py")
 WIKI_SYNC = os.path.join(SKILLS_DIR, "knowledge-wiki", "scripts", "wiki_sync.py")
+PC_SETUP = os.path.join(SKILLS_DIR, "pc-setup", "scripts", "setup.py")
 WIKI_CONF = os.path.join(STATE_DIR, "wiki.json")             # 이 PC의 위키 폴더 위치
 NOTES = os.path.join(STATE_DIR, "notes.json")                # quick이 남긴, 아직 알리지 않은 소식
 QUICK_STAMP = os.path.join(STATE_DIR, "quick.stamp")         # 마지막으로 quick을 시작한 때
@@ -752,6 +758,20 @@ def install_requirements(data, status):
     save_json(DEPS_STATE, state)
 
 
+def pc_setup(status):
+    """pc-setup 스킬이 정한 프로그램 중 이 PC에 빠진 것을 설치한다."""
+    if not os.path.isfile(PC_SETUP) or "pc-setup" in excluded_skills():
+        return
+    r = run_quiet([sys.executable, PC_SETUP, "--json"], 1500)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout)[-300:])
+    res = json.loads(r.stdout)
+    status["installed"].extend("프로그램 " + n for n in res.get("installed", []))
+    status["failed"].extend({"name": "프로그램 " + f["name"], "error": f["error"]} for f in res.get("failed", []))
+    if res.get("installed") or res.get("failed"):
+        log("프로그램 자동 설치: %s, 실패 %s" % (res.get("installed"), res.get("failed")))
+
+
 def portability_check(status):
     """다른 PC에서 깨질 스킬(error)과 이 PC에 없는 준비물(local)을 찾는다."""
     if not os.path.isfile(CHECKER):
@@ -776,7 +796,7 @@ def collect_plugins(data, have, status):
         if "@" not in pid:
             continue
         name, mk = pid.split("@", 1)
-        if mk == OWN_MARKETPLACE or (name, mk) in listed:
+        if mk == OWN_MARKETPLACE or mk in SETUP_MARKETPLACES or (name, mk) in listed:
             continue
         src = (km.get(mk) or {}).get("source") or {}
         if src.get("source") != "github" or not src.get("repo"):
@@ -858,6 +878,7 @@ def worker():
         for label, fn in (("비공개 스킬 보관소", lambda: sync_private(data, status)),
                           ("지식 위키", lambda: sync_wiki(status)),
                           ("MCP 연결", lambda: sync_mcp(status)),
+                          ("프로그램 자동 설치", lambda: pc_setup(status)),
                           ("프로그램 목록", lambda: sync_programs(status)),
                           ("플러그인 목록 올리기", lambda: collect_plugins(data, have, status)),
                           ("공통 규칙", lambda: ensure_global_rules(status)),
