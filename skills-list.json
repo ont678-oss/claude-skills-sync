@@ -37,6 +37,7 @@
     {"type": "plugin", "plugin": "taste-skill", "marketplace": "taste-skill", "repo": "Leonxlnx/taste-skill", "note": "자동 추가"},
     {"type": "plugin", "plugin": "ui-ux-pro-max", "marketplace": "ui-ux-pro-max-skill", "repo": "nextlevelbuilder/ui-ux-pro-max-skill", "note": "자동 추가"},
     {"type": "plugin", "plugin": "understand-anything", "marketplace": "understand-anything", "repo": "Egonex-AI/Understand-Anything", "note": "자동 추가"},
-    {"type": "plugin", "plugin": "i-have-adhd", "marketplace": "i-have-adhd", "repo": "ayghri/i-have-adhd", "note": "자동 추가"}
+    {"type": "plugin", "plugin": "i-have-adhd", "marketplace": "i-have-adhd", "repo": "ayghri/i-have-adhd", "note": "자동 추가"},
+    {"type": "plugin", "plugin": "cc-safety-net", "marketplace": "cc-marketplace", "repo": "kenryu42/cc-marketplace", "note": "위험한 삭제 명령과 비밀 파일 읽기를 실행 전에 막는 안전장치 (Node 22 이상 필요)"}
   ]
 }
