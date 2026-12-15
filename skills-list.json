@@ -27,6 +27,7 @@
     {"type": "plugin", "disabled": true, "plugin": "career-ops", "marketplace": "career-ops", "repo": "career-ops-hq/career-ops", "note": "자동 추가"},
     {"type": "plugin", "plugin": "diagram-design", "marketplace": "diagram-design", "repo": "cathrynlavery/diagram-design", "note": "자동 추가"},
     {"type": "plugin", "plugin": "humanizer", "marketplace": "humanizer", "repo": "blader/humanizer", "note": "자동 추가"},
+    {"type": "plugin", "plugin": "humanize-korean", "marketplace": "im-not-ai", "repo": "epoko77-ai/im-not-ai", "note": "한국어 AI 말투(번역투 등) 윤문 스킬 /humanize-korean"},
     {"type": "plugin", "plugin": "hyperframes", "marketplace": "hyperframes", "repo": "heygen-com/hyperframes", "note": "자동 추가"},
     {"type": "plugin", "disabled": true, "plugin": "impeccable", "marketplace": "impeccable", "repo": "pbakaus/impeccable", "note": "자동 추가"},
     {"type": "plugin", "plugin": "last30days", "marketplace": "last30days-skill", "repo": "mvanhorn/last30days-skill", "note": "자동 추가"},
